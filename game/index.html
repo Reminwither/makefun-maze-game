@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lantern Below — a lantern-lit maze descent</title>
+<link rel="icon" href="data:,">
+<style>
+  html, body { margin: 0; height: 100%; background: #040d12; overflow: hidden; }
+  body { display: flex; align-items: center; justify-content: center; }
+  canvas {
+    display: block;
+    width: min(1280px, 100vw, calc(100vh * 1.6));
+    height: auto;
+    aspect-ratio: 1280 / 800;
+    touch-action: none;
+    user-select: none;
+    box-shadow: 0 0 80px rgba(0, 0, 0, 0.9);
+  }
+</style>
+</head>
+<body>
+<canvas id="stage" width="1280" height="800" aria-label="Lantern Below maze game"></canvas>
+<script type="module" src="./src/main.js"></script>
+</body>
+</html>
