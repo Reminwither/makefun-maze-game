@@ -1,0 +1,9 @@
+{
+  "seed": "7",
+  "screenshots": [
+    {"file": "screenshots/01-cover.jpg", "shot": "cover", "query": "?shot=cover&seed=7", "scene": "Level 2 mid-run: lantern-lit explored maze, EXIT stair gate marked with light shaft, MAP 40% minimap filling in, HUD with level/time/steps/oil/keys/shards, compass bearing."},
+    {"file": "screenshots/02-gates.jpg", "shot": "gates", "query": "?shot=gates&seed=7", "scene": "Level 4 brass gate and tide gates, key/flask/shard pickups, oil at 48%, tide flip timer."},
+    {"file": "screenshots/03-map.jpg", "shot": "map", "query": "?shot=map&seed=7", "scene": "Level 6 large maze mostly explored, rich minimap, multiple keys and gates."},
+    {"file": "screenshots/04-finish.jpg", "shot": "finish", "query": "?shot=finish&seed=7", "scene": "Stairway Found level-clear panel, S grade, time/steps/oil stats, next level."}
+  ]
+}
