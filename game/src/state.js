@@ -55,6 +55,8 @@ export function startLevel(state, level) {
   };
   state.explored = new Set([maze.start]);
   state.visible = new Set();
+  // Breadcrumb of cells actually walked, for the dotted amber trail on the map.
+  state.trail = [maze.start];
   state.timeMs = 0;
   state.steps = 0;
   state.oil = PLAY.oilMax;
@@ -121,6 +123,8 @@ export function canEnter(state, from, to) {
  * and recognise the exit. Returns nothing; sound cues are queued on state.events.
  */
 export function collectAtPlayer(state, cell) {
+  // Record the route for the breadcrumb trail; retracing still shows where we went.
+  if (state.trail && state.trail.at(-1) !== cell) state.trail.push(cell);
   refreshVision(state);
   const item = state.items.get(cell);
   if (item && !item.taken) {

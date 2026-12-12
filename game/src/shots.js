@@ -70,6 +70,7 @@ function common(state, { level, oil, timeMs, steps, keys, shards, compass }) {
   state.compassFound = compass;
   state.chalkMarks.length = 0;
   state.lastChalk = null;
+  state.trail = [state.maze.start];
   state.pathQueue.length = 0;
   state.bumpMs = 0;
   state.arrivalFlashMs = 0;
@@ -81,14 +82,19 @@ function common(state, { level, oil, timeMs, steps, keys, shards, compass }) {
 function stageCover(state) {
   common(state, { level: 2, oil: 72, timeMs: 84200, steps: 118, keys: 1, shards: 1, compass: true });
   const route = state.solution;
-  const walked = route.slice(0, Math.floor(route.length * 0.62));
+  const walked = route.slice(0, Math.floor(route.length * 0.78));
   revealRoute(state, walked);
-  revealPockets(state, walked.filter((_, i) => i % 5 === 0), 4);
+  revealPockets(state, walked.filter((_, i) => i % 4 === 0), 6);
   standOn(state, walked.at(-1));
+  state.trail = walked.slice();
 
   const firstGate = route.find((cell) => state.gates.has(cell));
   if (firstGate !== undefined) state.gates.get(firstGate).unlocked = true;
   take(state, 'shard', 1);
+  // Keep one brass key visible in frame, the way an exploring player would spot it.
+  const keyItem = [...state.items.values()].find((item) => item.type === 'key' && !item.taken);
+  if (keyItem) refreshVisionAt(state, keyItem.cell);
+  refreshVision(state);
   const junction = walked.at(-1);
   state.chalkMarks.push(junction);
   state.lastChalk = junction;
@@ -104,6 +110,7 @@ function stageGates(state) {
   revealRoute(state, walked);
   revealPockets(state, walked.filter((_, i) => i % 4 === 0), 6);
   standOn(state, walked.at(-1));
+  state.trail = walked.slice();
 
   // Lantern range on each reward type: the key / shard / flask choice reads in one frame.
   for (const type of ['key', 'shard', 'flask']) {
@@ -127,6 +134,7 @@ function stageMap(state) {
   revealRoute(state, route);
   revealPockets(state, route.filter((_, i) => i % 5 === 0), 9);
   standOn(state, walked.at(-1));
+  state.trail = walked.slice();
   take(state, 'shard', 2);
   state.chalkMarks.push(walked[Math.floor(walked.length * 0.4)], walked[Math.floor(walked.length * 0.75)]);
   state.lastChalk = state.chalkMarks.at(-1);
@@ -142,6 +150,7 @@ function stageFinish(state) {
   revealPockets(state, route.filter((_, i) => i % 9 === 0), 3);
   take(state, 'shard', 2);
   standOn(state, state.maze.exit);
+  state.trail = route.slice();
   state.phase = 'levelclear';
   state.grade = gradeRun(state);
   state.events.length = 0;

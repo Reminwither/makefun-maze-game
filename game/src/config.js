@@ -3,31 +3,44 @@
  * One job: let every other module agree on palette, level sizes and tuning without magic values.
  */
 
-/** Warm lantern light over cold teal stone. Every colour is a plain CSS colour string. */
+/**
+ * Warm lantern light over cold teal stone, tuned for high contrast at thumbnail size.
+ * Explored corridors are bright warm ochre; walls are a deep, dark teal core with a
+ * warm lit edge. Unexplored cells keep a cool tone so the fog can dim them to a
+ * silhouette instead of a black void. Every colour is a plain CSS colour string.
+ */
 export const PALETTE = {
-  void: '#041016',
-  backdrop: '#071820',
-  stoneDeep: '#0b222b',
-  stone: '#123540',
-  stoneTop: '#1b4b56',
-  stoneEdge: '#2f7180',
-  mortar: '#061419',
+  void: '#07171c',
+  backdrop: '#0b232b',
+  stoneDeep: '#15333b',
+  stone: '#1b3e47',
+  stoneTop: '#dfb673',
+  stoneEdge: '#f4d493',
+  mortar: '#041318',
   lantern: '#ffd37c',
-  lanternHot: '#fff4d4',
-  amber: '#e8a63f',
-  brass: '#e0ad48',
+  lanternHot: '#fff7e2',
+  amber: '#f2a838',
+  brass: '#f3c256',
   brassDark: '#7c561b',
-  key: '#f6cc5c',
-  shard: '#84eaff',
+  key: '#ffd75e',
+  shard: '#8ff0ff',
   flask: '#ff9b5a',
-  exit: '#9af6cf',
-  tide: '#5fd0ff',
-  chalk: '#d6efe9',
+  exit: '#79ffc0',
+  tide: '#6fdcff',
+  chalk: '#ffe7b0',
   danger: '#ff7354',
-  text: '#dcefe9',
-  textDim: '#82a8a6',
-  panel: '#092028',
-  panelEdge: '#31707a',
+  text: '#fff4df',
+  textDim: '#accbc6',
+  panel: '#0d262d',
+  panelEdge: '#5a948e',
+  // Explicit corridor / wall tones used by the maze renderer.
+  floorWarm: '#cf9a50',
+  floorWarmAlt: '#e0b56e',
+  floorCold: '#17343c',
+  floorColdAlt: '#1d3e47',
+  wallCore: '#061a20',
+  wallLineLit: 'rgba(255, 226, 163, 0.72)',
+  wallLineDim: 'rgba(150, 205, 200, 0.42)',
 };
 
 /** Maze dimensions for each level. The first is gentle; the last is a full 31x21 descent. */
@@ -62,12 +75,12 @@ export const PLAY = {
   bumpCooldownMs: 180,
 };
 
-/** Canvas geometry, in CSS pixels of the 1280x800 stage. */
+/** Canvas geometry, in CSS pixels of the 1280x800 stage. The playfield keeps ~71% of the width. */
 export const LAYOUT = {
   width: 1280,
   height: 800,
-  hudHeight: 104,
-  margin: 20,
-  mazeRegion: { x: 20, y: 118, w: 868, h: 664 },
-  sidebar: { x: 908, y: 118, w: 352, h: 664 },
+  hudHeight: 122,
+  margin: 16,
+  mazeRegion: { x: 16, y: 136, w: 902, h: 648 },
+  sidebar: { x: 934, y: 136, w: 330, h: 648 },
 };

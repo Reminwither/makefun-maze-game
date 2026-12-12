@@ -74,7 +74,7 @@ export function computeGeometry(state) {
     mazeH,
     mazeRegion,
     sidebar,
-    minimap: { x: sidebar.x + 18, y: sidebar.y + 52, w: sidebar.w - 36, h: 246 },
+    minimap: { x: sidebar.x + 14, y: sidebar.y + 40, w: sidebar.w - 28, h: 362 },
     buttons: {},
   };
 }
@@ -97,16 +97,16 @@ export function screenToCell(geo, px, py) {
 
 // ---- backdrop -------------------------------------------------------------------
 
-/** Deep-teal stone void behind the playfield, with a faint grid and corner vignette. */
+/** Warm-lit teal stone behind the playfield: brighter overall, gentle vignette. */
 export function drawBackdrop(ctx, geo) {
   const background = ctx.createLinearGradient(0, 0, geo.width, geo.height);
-  background.addColorStop(0, '#071c24');
+  background.addColorStop(0, '#12343c');
   background.addColorStop(0.55, PALETTE.backdrop);
-  background.addColorStop(1, '#031016');
+  background.addColorStop(1, '#0a1e25');
   ctx.fillStyle = background;
   ctx.fillRect(0, 0, geo.width, geo.height);
 
-  ctx.strokeStyle = 'rgba(80, 160, 165, 0.045)';
+  ctx.strokeStyle = 'rgba(180, 220, 205, 0.06)';
   ctx.lineWidth = 1;
   for (let x = 0; x < geo.width; x += 32) {
     ctx.beginPath(); ctx.moveTo(x + 0.5, 0); ctx.lineTo(x + 0.5, geo.height); ctx.stroke();
@@ -114,9 +114,9 @@ export function drawBackdrop(ctx, geo) {
   for (let y = 0; y < geo.height; y += 32) {
     ctx.beginPath(); ctx.moveTo(0, y + 0.5); ctx.lineTo(geo.width, y + 0.5); ctx.stroke();
   }
-  const vignette = ctx.createRadialGradient(geo.width / 2, geo.height / 2, 180, geo.width / 2, geo.height / 2, 820);
+  const vignette = ctx.createRadialGradient(geo.width / 2, geo.height / 2, 220, geo.width / 2, geo.height / 2, 860);
   vignette.addColorStop(0, 'rgba(0,0,0,0)');
-  vignette.addColorStop(1, 'rgba(0,0,0,0.55)');
+  vignette.addColorStop(1, 'rgba(0,0,0,0.34)');
   ctx.fillStyle = vignette;
   ctx.fillRect(0, 0, geo.width, geo.height);
 }
@@ -127,10 +127,10 @@ export function drawBackdrop(ctx, geo) {
 export function drawMaze(ctx, state, geo) {
   const maze = state.maze;
   const cell = geo.cell;
-  const thickness = Math.max(3, Math.round(cell * 0.1));
+  const thickness = Math.max(4, Math.round(cell * 0.15));
 
-  // Stone floor: surveyed cells get a brighter pair of shades so the explored
-  // maze reads at a glance even when the whole board is shrunk down.
+  // Corridor floors: surveyed cells are bright warm ochre, unexplored cells a cool
+  // dark teal. The fog layer only dims the latter to a silhouette, never to black.
   for (let i = 0; i < maze.cells.length; i += 1) {
     const x = i % maze.cols;
     const y = Math.floor(i / maze.cols);
@@ -139,16 +139,13 @@ export function drawMaze(ctx, state, geo) {
     const light = statHash(i) > 0.55;
     const seen = state.explored.has(i);
     ctx.fillStyle = seen
-      ? (light ? '#1e4b56' : '#16404b')
-      : (light ? PALETTE.stone : PALETTE.stoneDeep);
+      ? (light ? PALETTE.floorWarmAlt : PALETTE.floorWarm)
+      : (light ? PALETTE.floorColdAlt : PALETTE.floorCold);
     ctx.fillRect(px + 1, py + 1, cell - 2, cell - 2);
-    ctx.strokeStyle = seen ? 'rgba(150, 220, 212, 0.18)' : 'rgba(120, 190, 190, 0.07)';
-    ctx.lineWidth = 1;
-    ctx.strokeRect(px + thickness / 2, py + thickness / 2, cell - thickness, cell - thickness);
   }
 
-  // Wall segments: dark mortar pass then a cool lit edge, for instant readability.
-  // Segments touching a surveyed cell are tracked so their edge can be brightened.
+  // Wall segments: a thick dark core divided by warm lit edges. The core is drawn
+  // on every wall so the whole maze shape reads even under fog.
   const segments = [];
   const seenSegments = [];
   const addSegment = (x1, y1, x2, y2, a, b) => {
@@ -170,38 +167,37 @@ export function drawMaze(ctx, state, geo) {
   }
   ctx.lineCap = 'square';
   ctx.lineJoin = 'miter';
-  for (const [width, colour] of [
-    [thickness + 4, PALETTE.mortar],
-    [thickness, PALETTE.stoneEdge],
-  ]) {
-    ctx.lineWidth = width;
-    ctx.strokeStyle = colour;
-    ctx.beginPath();
-    for (const [x1, y1, x2, y2] of segments) {
-      ctx.moveTo(x1, y1);
-      ctx.lineTo(x2, y2);
-    }
-    ctx.stroke();
-  }
-  // A thin top highlight sells the carved-stone depth.
-  ctx.strokeStyle = 'rgba(150, 225, 220, 0.22)';
-  ctx.lineWidth = 1;
-  for (const [x1, y1, x2, y2] of segments) {
-    ctx.beginPath();
-    ctx.moveTo(x1, y1 - 1.5);
-    ctx.lineTo(x2, y2 - 1.5);
-    ctx.stroke();
-  }
-  // Surveyed walls get a second, brighter highlight for contrast against unexplored black.
-  ctx.strokeStyle = 'rgba(180, 245, 232, 0.42)';
-  ctx.lineWidth = 1.2;
-  for (const [x1, y1, x2, y2] of seenSegments) {
-    ctx.beginPath();
-    ctx.moveTo(x1, y1 - 1.5);
-    ctx.lineTo(x2, y2 - 1.5);
-    ctx.stroke();
-  }
 
+  ctx.lineWidth = thickness + 4;
+  ctx.strokeStyle = PALETTE.wallCore;
+  ctx.beginPath();
+  for (const [x1, y1, x2, y2] of segments) {
+    ctx.moveTo(x1, y1);
+    ctx.lineTo(x2, y2);
+  }
+  ctx.stroke();
+
+  // Dim edge on every wall keeps the silhouette of the whole maze visible.
+  ctx.lineWidth = 1.3;
+  ctx.strokeStyle = PALETTE.wallLineDim;
+  ctx.beginPath();
+  for (const [x1, y1, x2, y2] of segments) {
+    ctx.moveTo(x1, y1 - thickness * 0.3);
+    ctx.lineTo(x2, y2 - thickness * 0.3);
+  }
+  ctx.stroke();
+
+  // Surveyed walls get a bright warm highlight for instant read at thumbnail size.
+  ctx.lineWidth = Math.max(2, thickness * 0.42);
+  ctx.strokeStyle = PALETTE.wallLineLit;
+  ctx.beginPath();
+  for (const [x1, y1, x2, y2] of seenSegments) {
+    ctx.moveTo(x1, y1 - thickness * 0.3);
+    ctx.lineTo(x2, y2 - thickness * 0.3);
+  }
+  ctx.stroke();
+
+  drawTrail(ctx, state, geo);
   drawChalkMarks(ctx, state, geo);
   drawTideGates(ctx, state, geo);
   for (const gate of state.gates.values()) drawBrassGate(ctx, gate, geo);
@@ -210,6 +206,40 @@ export function drawMaze(ctx, state, geo) {
   }
   drawExitGate(ctx, state, geo);
   drawPlayer(ctx, state, geo);
+}
+
+/**
+ * Breadcrumb of the route already walked: a dotted amber thread with small nodes,
+ * so progress and map-filling read at a glance. Retraced steps simply overlay.
+ */
+function drawTrail(ctx, state, geo) {
+  const trail = state.trail;
+  if (!trail || trail.length < 2) return;
+  const c = geo.cell;
+  ctx.save();
+  ctx.shadowColor = PALETTE.amber;
+  ctx.shadowBlur = c * 0.35;
+  ctx.strokeStyle = 'rgba(255, 196, 92, 0.85)';
+  ctx.lineWidth = Math.max(2, c * 0.09);
+  ctx.lineCap = 'round';
+  ctx.setLineDash([Math.max(2, c * 0.12), Math.max(3, c * 0.18)]);
+  ctx.beginPath();
+  for (let i = 0; i < trail.length; i += 1) {
+    const { x, y } = cellCenter(geo, trail[i], state.maze.cols);
+    if (i === 0) ctx.moveTo(x, y);
+    else ctx.lineTo(x, y);
+  }
+  ctx.stroke();
+  ctx.setLineDash([]);
+  ctx.fillStyle = 'rgba(255, 224, 150, 0.95)';
+  const step = trail.length > 60 ? Math.ceil(trail.length / 60) : 1;
+  for (let i = 0; i < trail.length; i += step) {
+    const { x, y } = cellCenter(geo, trail[i], state.maze.cols);
+    ctx.beginPath();
+    ctx.arc(x, y, Math.max(1.4, c * 0.07), 0, Math.PI * 2);
+    ctx.fill();
+  }
+  ctx.restore();
 }
 
 /** Chalk arrows left by the player: a breadcrumb that costs a key press, not oil. */
@@ -387,38 +417,55 @@ function drawExitGate(ctx, state, geo) {
   ctx.restore();
 }
 
-/** The lantern-bearer: interpolated position, warm halo, cloak and a bright hand-lamp. */
+/** The lantern-bearer: a big glowing figure with a soft light pool and a hot hand-lamp. */
 function drawPlayer(ctx, state, geo) {
   const c = geo.cell;
   const px = geo.mazeX + (state.player.px + 0.5) * c;
   const py = geo.mazeY + (state.player.py + 0.5) * c;
+  const pulse = 0.85 + 0.15 * Math.sin(state.timeMs / 240);
   ctx.save();
-  ctx.fillStyle = glow(ctx, px, py, c * 1.5, 'rgba(255, 199, 105, 0.42)');
-  ctx.beginPath(); ctx.arc(px, py, c * 1.5, 0, Math.PI * 2); ctx.fill();
 
-  ctx.fillStyle = '#0b1f27';
+  // Soft warm light radius around the player.
+  const reach = c * 2.2;
+  ctx.fillStyle = glow(ctx, px, py, reach, `rgba(255, 186, 86, ${0.36 * pulse})`);
+  ctx.beginPath(); ctx.arc(px, py, reach, 0, Math.PI * 2); ctx.fill();
+
+  // Pulsing ring makes the bearer obvious even at thumbnail size.
+  ctx.strokeStyle = `rgba(255, 226, 160, ${0.55 * pulse})`;
+  ctx.lineWidth = Math.max(2, c * 0.07);
+  ctx.beginPath(); ctx.arc(px, py, c * 0.62, 0, Math.PI * 2); ctx.stroke();
+
+  // Dark hooded silhouette with a bright amber rim (about twice the old size).
+  ctx.shadowColor = 'rgba(0, 0, 0, 0.55)';
+  ctx.shadowBlur = c * 0.45;
+  ctx.shadowOffsetY = c * 0.12;
+  ctx.fillStyle = '#0f2830';
   ctx.beginPath();
-  ctx.moveTo(px, py - c * 0.34);
-  ctx.lineTo(px + c * 0.26, py + c * 0.3);
-  ctx.lineTo(px - c * 0.26, py + c * 0.3);
+  ctx.moveTo(px, py - c * 0.5);
+  ctx.lineTo(px + c * 0.42, py + c * 0.42);
+  ctx.lineTo(px - c * 0.42, py + c * 0.42);
   ctx.closePath();
   ctx.fill();
-  ctx.strokeStyle = 'rgba(255, 220, 150, 0.75)';
-  ctx.lineWidth = 1.5;
+  ctx.shadowBlur = 0;
+  ctx.shadowOffsetY = 0;
+  ctx.strokeStyle = 'rgba(255, 220, 150, 0.95)';
+  ctx.lineWidth = Math.max(2, c * 0.075);
   ctx.stroke();
+
   ctx.beginPath();
-  ctx.arc(px, py - c * 0.16, c * 0.13, 0, Math.PI * 2);
-  ctx.fillStyle = '#f0d9ac';
+  ctx.arc(px, py - c * 0.2, c * 0.19, 0, Math.PI * 2);
+  ctx.fillStyle = '#ffe6ae';
   ctx.fill();
 
-  const lampX = px + c * 0.3;
-  const lampY = py + c * 0.14;
+  // Over-sized hand lantern with a white-hot core and a long amber halo.
+  const lampX = px + c * 0.52;
+  const lampY = py + c * 0.2;
   ctx.shadowColor = PALETTE.lantern;
-  ctx.shadowBlur = c * 0.9;
-  ctx.fillStyle = PALETTE.lanternHot;
-  ctx.beginPath();
-  ctx.arc(lampX, lampY, c * 0.13, 0, Math.PI * 2);
-  ctx.fill();
+  ctx.shadowBlur = c * 1.2;
+  ctx.fillStyle = glow(ctx, lampX, lampY, c * 0.56, 'rgba(255, 246, 210, 0.95)', 'rgba(255, 170, 60, 0)');
+  ctx.beginPath(); ctx.arc(lampX, lampY, c * 0.56, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = '#fffdf2';
+  ctx.beginPath(); ctx.arc(lampX, lampY, c * 0.22, 0, Math.PI * 2); ctx.fill();
   ctx.restore();
 }
 
@@ -441,15 +488,16 @@ export function drawLanternLight(ctx, state, geo) {
   }
   const fog = fogCanvas.getContext('2d');
   fog.clearRect(0, 0, fogCanvas.width, fogCanvas.height);
-  fog.fillStyle = 'rgba(2, 10, 14, 0.955)';
+  // Unexplored cells keep a dim silhouette of the maze (~38% brightness), never black.
+  fog.fillStyle = 'rgba(3, 13, 18, 0.62)';
   fog.fillRect(0, 0, fogCanvas.width, fogCanvas.height);
   fog.globalCompositeOperation = 'destination-out';
   const c = geo.cell;
   for (const cell of state.explored) {
     const x = (cell % state.maze.cols) * c;
     const y = Math.floor(cell / state.maze.cols) * c;
-    // Remembered cells keep some gloom for the lantern mood, but stay legible.
-    fog.fillStyle = 'rgba(0, 0, 0, 0.72)';
+    // Explored cells stay essentially full bright so the map reads at a glance.
+    fog.fillStyle = 'rgba(0, 0, 0, 0.92)';
     fog.fillRect(x, y, c, c);
   }
   fog.fillStyle = 'rgba(0, 0, 0, 1)';
@@ -489,56 +537,67 @@ export function drawLanternLight(ctx, state, geo) {
 }
 
 /**
- * A bright gold-green stair gate pinned to the exit cell, with an EXIT tag above it.
- * Drawn after the fog so the exit reads at a glance wherever it has been marked or seen.
+ * A big gold-green stairway pinned to the exit cell, with an EXIT tag in a dark pill.
+ * Drawn after the fog so the stairway reads at a glance and never floats in a void.
  */
 function drawExitMarker(ctx, x, y, c, pulse) {
   ctx.save();
-  const w = c * 0.6;
-  const h = c * 0.62;
-  const top = y - h * 0.45;
+  const w = c * 0.8;
+  const h = c * 0.82;
+  const top = y - h * 0.5;
 
   ctx.globalCompositeOperation = 'lighter';
-  ctx.fillStyle = glow(ctx, x, top + h / 2, c * 0.9, `rgba(154, 246, 207, ${0.22 * pulse})`);
-  ctx.fillRect(x - c, top - c, c * 2, c * 2);
+  ctx.fillStyle = glow(ctx, x, top + h / 2, c * 1.15, `rgba(154, 246, 207, ${0.3 * pulse})`);
+  ctx.fillRect(x - c * 1.2, top - c, c * 2.4, c * 2.4);
   ctx.globalCompositeOperation = 'source-over';
 
   // Gate frame: gold at the lintel fading to green at the threshold.
   ctx.shadowColor = PALETTE.exit;
-  ctx.shadowBlur = c * (0.5 + 0.25 * pulse);
+  ctx.shadowBlur = c * (0.6 + 0.3 * pulse);
   const frame = ctx.createLinearGradient(x, top, x, top + h);
-  frame.addColorStop(0, PALETTE.lantern);
+  frame.addColorStop(0, PALETTE.lanternHot);
+  frame.addColorStop(0.5, PALETTE.lantern);
   frame.addColorStop(1, PALETTE.exit);
   ctx.fillStyle = frame;
-  roundedPath(ctx, x - w / 2, top, w, h, c * 0.14);
+  roundedPath(ctx, x - w / 2, top, w, h, c * 0.16);
   ctx.fill();
   ctx.shadowBlur = 0;
-  ctx.strokeStyle = PALETTE.lanternHot;
-  ctx.lineWidth = Math.max(1.5, c * 0.05);
+  ctx.strokeStyle = '#f4fff2';
+  ctx.lineWidth = Math.max(2, c * 0.07);
   ctx.stroke();
 
   // Dark doorway inset with ascending steps makes the "stair gate" unmistakable.
-  ctx.fillStyle = '#0c3a35';
-  roundedPath(ctx, x - w * 0.34, top + h * 0.13, w * 0.68, h * 0.79, c * 0.09);
+  ctx.fillStyle = '#0a3630';
+  roundedPath(ctx, x - w * 0.33, top + h * 0.12, w * 0.66, h * 0.8, c * 0.09);
   ctx.fill();
   ctx.strokeStyle = PALETTE.exit;
-  ctx.lineWidth = Math.max(1.5, c * 0.055);
-  for (let step = 0; step < 3; step += 1) {
-    const sy = top + h * (0.76 - step * 0.2);
-    const half = w * (0.28 - step * 0.04);
+  ctx.lineWidth = Math.max(2, c * 0.07);
+  for (let step = 0; step < 4; step += 1) {
+    const sy = top + h * (0.78 - step * 0.17);
+    const half = w * (0.27 - step * 0.035);
     ctx.beginPath();
     ctx.moveTo(x - half, sy);
     ctx.lineTo(x + half, sy);
     ctx.stroke();
   }
 
-  ctx.font = `700 ${Math.max(9, Math.round(c * 0.28))}px monospace`;
+  // EXIT label on a dark pill so it stays readable over any floor colour.
+  const fontSize = Math.max(12, Math.round(c * 0.4));
+  ctx.font = `700 ${fontSize}px monospace`;
   ctx.textAlign = 'center';
-  ctx.textBaseline = 'alphabetic';
-  ctx.shadowColor = 'rgba(2, 12, 16, 0.95)';
-  ctx.shadowBlur = 5;
+  ctx.textBaseline = 'middle';
+  const textW = ctx.measureText('EXIT').width;
+  const pillW = textW + fontSize * 0.7;
+  const pillH = fontSize * 1.25;
+  const pillY = top - pillH * 0.75;
+  roundedPath(ctx, x - pillW / 2, pillY - pillH / 2, pillW, pillH, pillH / 2);
+  ctx.fillStyle = 'rgba(4, 26, 24, 0.92)';
+  ctx.fill();
+  ctx.strokeStyle = PALETTE.exit;
+  ctx.lineWidth = Math.max(1.5, c * 0.045);
+  ctx.stroke();
   ctx.fillStyle = PALETTE.lanternHot;
-  ctx.fillText('EXIT', x, top - c * 0.08);
+  ctx.fillText('EXIT', x, pillY + 0.5);
   ctx.restore();
 }
 
@@ -547,39 +606,45 @@ function drawExitBeacon(ctx, state, geo) {
   const c = geo.cell;
   const { x, y } = cellCenter(geo, state.maze.exit, state.maze.cols);
   const pulse = 0.7 + 0.3 * Math.sin(state.timeMs / 380);
-  const reach = c * (state.compassFound ? 2.8 : 1.9);
+  const reach = c * (state.compassFound ? 2.8 : 2.1);
   ctx.save();
   ctx.globalCompositeOperation = 'lighter';
-  ctx.fillStyle = glow(ctx, x, y - c * 0.4, reach, `rgba(140, 255, 210, ${0.16 * pulse})`);
+  ctx.fillStyle = glow(ctx, x, y - c * 0.4, reach, `rgba(140, 255, 210, ${0.2 * pulse})`);
   ctx.fillRect(x - reach, y - reach * 2, reach * 2, reach * 2);
-  ctx.strokeStyle = `rgba(170, 255, 220, ${0.5 * pulse})`;
+
+  // A vertical light beacon rises from the stairway to the top of the maze.
+  const beamW = c * (state.compassFound ? 0.72 : 0.5);
+  const beam = ctx.createLinearGradient(0, geo.mazeY, 0, y);
+  beam.addColorStop(0, `rgba(150, 255, 214, 0)`);
+  beam.addColorStop(1, `rgba(160, 255, 216, ${(state.compassFound ? 0.34 : 0.2) * pulse})`);
+  ctx.fillStyle = beam;
+  ctx.beginPath();
+  ctx.moveTo(x - beamW * 0.35, geo.mazeY);
+  ctx.lineTo(x + beamW * 0.35, geo.mazeY);
+  ctx.lineTo(x + beamW * 0.6, y - c * 0.1);
+  ctx.lineTo(x - beamW * 0.6, y - c * 0.1);
+  ctx.closePath();
+  ctx.fill();
+
+  ctx.strokeStyle = `rgba(180, 255, 224, ${0.6 * pulse})`;
   ctx.lineWidth = 2;
   ctx.beginPath();
-  ctx.arc(x, y, c * (0.42 + 0.06 * pulse), 0, Math.PI * 2);
+  ctx.arc(x, y, c * (0.46 + 0.08 * pulse), 0, Math.PI * 2);
   ctx.stroke();
-  if (state.compassFound) {
-    ctx.strokeStyle = 'rgba(170, 255, 220, 0.24)';
-    ctx.beginPath();
-    ctx.moveTo(x, geo.mazeY);
-    ctx.lineTo(x, y - c * 0.4);
-    ctx.stroke();
-  }
   ctx.restore();
 
-  // Mark the exit cell itself once it is charted (a shard) or has been seen.
-  if (state.compassFound || state.explored.has(state.maze.exit)) {
-    drawExitMarker(ctx, x, y, c, pulse);
-  }
+  // Always draw the stairway in its cell: the exit is never floating in the void.
+  drawExitMarker(ctx, x, y, c, pulse);
 }
 
 // ---- HUD ------------------------------------------------------------------------
 
-/** Top strip: level, clock, steps, oil gauge, keys and shards, always visible. */
+/** Top strip: level, clock, steps, oil gauge, keys and shards, plus an objective banner. */
 export function drawHud(ctx, state, geo) {
   const h = LAYOUT.hudHeight;
   const band = ctx.createLinearGradient(0, 0, 0, h);
-  band.addColorStop(0, '#0b2a33');
-  band.addColorStop(1, '#071b22');
+  band.addColorStop(0, '#143b44');
+  band.addColorStop(1, '#0a242c');
   ctx.fillStyle = band;
   ctx.fillRect(0, 0, geo.width, h);
   ctx.strokeStyle = PALETTE.panelEdge;
@@ -589,26 +654,46 @@ export function drawHud(ctx, state, geo) {
   // Lantern emblem and title.
   ctx.save();
   ctx.shadowColor = PALETTE.lantern;
-  ctx.shadowBlur = 14;
+  ctx.shadowBlur = 16;
   ctx.fillStyle = PALETTE.lantern;
-  ctx.beginPath(); ctx.arc(34, 32, 9, 0, Math.PI * 2); ctx.fill();
+  ctx.beginPath(); ctx.arc(30, 34, 10, 0, Math.PI * 2); ctx.fill();
   ctx.restore();
-  label(ctx, 'LANTERN BELOW', 54, 38, '700 22px "DejaVu Sans", sans-serif', PALETTE.lanternHot);
-  label(ctx, 'A MAZE DESCENT', 54, 60, '600 11px monospace', PALETTE.textDim);
+  label(ctx, 'LANTERN BELOW', 50, 42, '700 23px "DejaVu Sans", sans-serif', PALETTE.lanternHot);
+  label(ctx, 'A MAZE DESCENT', 50, 64, '600 11px monospace', PALETTE.textDim);
 
-  drawStat(ctx, 'LEVEL', `${String(state.level).padStart(2, '0')}/${MAX_LEVEL}`, 280);
-  drawStat(ctx, 'TIME', formatTime(state.timeMs), 410);
-  drawStat(ctx, 'STEPS', String(state.steps).padStart(4, '0'), 590);
-  drawOilGauge(ctx, state, 720, 258);
-  drawStat(ctx, 'KEYS', String(state.keys).padStart(2, '0'), 1010);
-  drawStat(ctx, 'SHARDS', `${state.shards}/${state.compassFound ? Math.max(1, countShards(state)) : countShards(state)}`, 1110);
+  drawStat(ctx, 'LEVEL', `${String(state.level).padStart(2, '0')}/${MAX_LEVEL}`, 300);
+  drawStat(ctx, 'TIME', formatTime(state.timeMs), 420);
+  drawStat(ctx, 'STEPS', String(state.steps).padStart(4, '0'), 565);
+  drawOilGauge(ctx, state, 690, 200);
+  drawStat(ctx, 'KEYS', String(state.keys).padStart(2, '0'), 930);
+  drawStat(ctx, 'SHARDS', `${state.shards}/${state.compassFound ? Math.max(1, countShards(state)) : countShards(state)}`, 1030);
 
-  label(ctx, state.phase === 'playing' ? 'EXPLORING' : state.phase.toUpperCase(), 1256, 68, '600 11px monospace', PALETTE.textDim, 'right');
+  label(ctx, state.phase === 'playing' ? 'EXPLORING' : state.phase.toUpperCase(), 1262, 64, '700 12px monospace', PALETTE.textDim, 'right');
 
-  // A controls strip lives in the HUD itself, so no player has to guess how to move.
-  ctx.fillStyle = 'rgba(2, 12, 16, 0.62)';
-  ctx.fillRect(0, h - 23, geo.width, 23);
-  label(ctx, 'CONTROLS  WASD / ARROWS move   ·   CLICK walk or pathfind   ·   SPACE chalk   ·   R rope recall   ·   P pause   ·   M mute   ·   N new seed   ·   ENTER confirm', 24, h - 7, '600 12px monospace', PALETTE.textDim);
+  // One-line objective banner; the controls are trimmed to a single short line.
+  const stripY = h - 38;
+  ctx.fillStyle = 'rgba(242, 168, 56, 0.14)';
+  ctx.fillRect(0, stripY, geo.width, 38);
+  ctx.fillStyle = PALETTE.amber;
+  ctx.fillRect(0, stripY, geo.width, 2);
+  label(ctx, 'OBJECTIVE', 18, stripY + 24, '700 12px monospace', PALETTE.amber);
+  label(ctx, objectiveText(state), 116, stripY + 26, '700 18px "DejaVu Sans", sans-serif', PALETTE.lanternHot);
+  label(ctx, 'WASD move · CLICK pathfind · SPACE chalk · R recall · ENTER confirm', 1262, stripY + 24, '600 11px monospace', PALETTE.textDim, 'right');
+}
+
+/** A large one-line goal that reflects the real state of the run. */
+function objectiveText(state) {
+  const locked = [...state.gates.values()].filter((gate) => !gate.unlocked).length;
+  if (state.phase === 'levelclear' || state.phase === 'victory') return 'Stairway reached — descend to the next level';
+  if (state.oil < 26) return 'Oil is low — find a flask before the dark wins';
+  if (!state.compassFound) return 'Find a cyan shard to reveal the stairway';
+  if (locked > 0) {
+    return state.keys > 0
+      ? 'Brass gate ahead — spend a key, then climb the stairway'
+      : 'Find the brass key — then reach the stairway';
+  }
+  if (state.tideGates.length > 0) return 'Mind the tide gates — reach the stairway';
+  return 'Follow the light shaft to the stairway';
 }
 
 function countShards(state) {
@@ -618,14 +703,14 @@ function countShards(state) {
 }
 
 function drawStat(ctx, name, value, x) {
-  label(ctx, name, x, 36, '700 11px monospace', PALETTE.textDim);
-  label(ctx, value, x, 68, '700 23px monospace', PALETTE.text);
+  label(ctx, name, x, 36, '700 12px monospace', PALETTE.textDim);
+  label(ctx, value, x, 74, '700 28px monospace', PALETTE.text);
 }
 
 function drawOilGauge(ctx, state, x, w) {
-  label(ctx, 'OIL', x, 36, '700 11px monospace', PALETTE.textDim);
-  const barY = 50;
-  const barH = 18;
+  label(ctx, 'OIL', x, 36, '700 12px monospace', PALETTE.textDim);
+  const barY = 54;
+  const barH = 20;
   roundedPath(ctx, x, barY, w, barH, 9);
   ctx.fillStyle = '#041317';
   ctx.fill();
@@ -646,174 +731,186 @@ function drawOilGauge(ctx, state, x, w) {
     ctx.fillStyle = gradient;
     ctx.fill();
   }
-  label(ctx, `${Math.ceil(state.oil)}%`, x + w, 68, '600 11px monospace', state.oil < 26 ? PALETTE.danger : PALETTE.textDim, 'right');
+  label(ctx, `${Math.ceil(state.oil)}%`, x + w, 74, '700 13px monospace', state.oil < 26 ? PALETTE.danger : PALETTE.textDim, 'right');
 }
 
 // ---- sidebar --------------------------------------------------------------------
 
-/** Survey map, compass, field notes and always-visible controls on the right. */
+/** Survey map, a compact bearing and the few live stats that matter on the right. */
 export function drawSidebar(ctx, state, geo) {
   const s = geo.sidebar;
-  panel(ctx, s.x, s.y, s.w, s.h, 'rgba(6, 24, 30, 0.94)');
-  label(ctx, "CARTOGRAPHER'S DESK", s.x + 18, s.y + 30, '700 13px monospace', PALETTE.lantern);
+  panel(ctx, s.x, s.y, s.w, s.h, 'rgba(8, 30, 36, 0.96)');
+  label(ctx, "CARTOGRAPHER'S DESK", s.x + 14, s.y + 24, '700 13px monospace', PALETTE.lantern);
   drawMinimap(ctx, state, geo);
   drawCompass(ctx, state, geo);
   drawFieldNotes(ctx, state, geo);
-
-  const controls = ['MOVE  WASD / Arrows  ·  click to walk', 'SPACE chalk   R rope   P pause', 'M mute   N new seed'];
-  controls.forEach((line, i) => label(ctx, line, s.x + 18, s.y + s.h - 54 + i * 18, '500 11px monospace', PALETTE.textDim));
+  label(ctx, 'SPACE chalk · R recall · P pause · M mute · N seed', s.x + 14, s.y + s.h - 14, '600 10px monospace', PALETTE.textDim);
 }
 
-/** Explored cells fill in as you walk; the exit beacon appears only with a shard. */
+/** A bigger, brighter survey map: faint full shape, bright filled cells, dotted trail, pulsing bearer. */
 export function drawMinimap(ctx, state, geo) {
   const m = geo.minimap;
-  panel(ctx, m.x, m.y, m.w, m.h, '#05161c', 'rgba(80, 150, 155, 0.5)', 8);
+  panel(ctx, m.x, m.y, m.w, m.h, '#0a2027', 'rgba(130, 200, 190, 0.6)', 8);
   const exploredPct = Math.round((state.explored.size / (state.maze.cols * state.maze.rows)) * 100);
-  label(ctx, `MAP ${exploredPct}%`, m.x + 12, m.y + 21, '700 16px monospace', PALETTE.lantern);
+  label(ctx, `MAP ${exploredPct}%`, m.x + 12, m.y + 24, '700 18px monospace', PALETTE.lantern);
   const totalShards = countShards(state);
-  label(ctx, state.compassFound ? 'EXITS MARKED' : `Lv ${state.level} · ${state.maze.cols}×${state.maze.rows}`, m.x + m.w - 12, m.y + 20, '600 10px monospace', state.compassFound ? PALETTE.exit : PALETTE.textDim, 'right');
+  label(ctx, state.compassFound ? 'EXITS MARKED' : `Lv ${state.level} · ${state.maze.cols}×${state.maze.rows}`, m.x + m.w - 12, m.y + 23, '700 11px monospace', state.compassFound ? PALETTE.exit : PALETTE.textDim, 'right');
 
-  const pad = 12;
-  const top = m.y + 30;
-  const size = Math.min((m.w - pad * 2) / state.maze.cols, (m.h - top + m.y - pad) / state.maze.rows);
-  const ox = m.x + (m.w - size * state.maze.cols) / 2;
-  const oy = top + (m.h - (top - m.y) - size * state.maze.rows) / 2;
+  const pad = 10;
+  const gridTop = m.y + 34;
+  const gridH = m.h - 48;
+  const cols = state.maze.cols;
+  const rows = state.maze.rows;
+  const size = Math.min((m.w - pad * 2) / cols, gridH / rows);
+  const ox = m.x + (m.w - size * cols) / 2;
+  const oy = gridTop + (gridH - size * rows) / 2;
 
+  // Faint silhouette of the whole map so its shape is always readable.
+  ctx.fillStyle = 'rgba(130, 170, 165, 0.16)';
+  for (let i = 0; i < state.maze.cells.length; i += 1) {
+    ctx.fillRect(ox + (i % cols) * size, oy + Math.floor(i / cols) * size, Math.max(1, size - 1), Math.max(1, size - 1));
+  }
+  // Explored cells fill in: amber where remembered, bright teal where currently lit.
   for (const cell of state.explored) {
-    const x = ox + (cell % state.maze.cols) * size;
-    const y = oy + Math.floor(cell / state.maze.cols) * size;
-    ctx.fillStyle = state.visible.has(cell) ? 'rgba(120, 210, 205, 0.8)' : 'rgba(72, 140, 145, 0.5)';
+    const x = ox + (cell % cols) * size;
+    const y = oy + Math.floor(cell / cols) * size;
+    ctx.fillStyle = state.visible.has(cell) ? 'rgba(255, 207, 122, 0.96)' : 'rgba(110, 201, 189, 0.82)';
     ctx.fillRect(x, y, Math.max(1, size - 1), Math.max(1, size - 1));
+  }
+  // Dotted breadcrumb on the map as well as in the maze.
+  if (state.trail && state.trail.length > 1) {
+    ctx.fillStyle = 'rgba(255, 182, 74, 0.92)';
+    const step = Math.max(1, Math.ceil(state.trail.length / 80));
+    for (let i = 0; i < state.trail.length; i += step) {
+      const cell = state.trail[i];
+      ctx.fillRect(ox + (cell % cols) * size + size * 0.34, oy + Math.floor(cell / cols) * size + size * 0.34, Math.max(1.5, size * 0.32), Math.max(1.5, size * 0.32));
+    }
   }
   for (const item of state.items.values()) {
     if (item.taken || !state.explored.has(item.cell)) continue;
-    const x = ox + (item.cell % state.maze.cols) * size + size / 2;
-    const y = oy + Math.floor(item.cell / state.maze.cols) * size + size / 2;
+    const x = ox + (item.cell % cols) * size + size / 2;
+    const y = oy + Math.floor(item.cell / cols) * size + size / 2;
     ctx.fillStyle = item.type === 'key' ? PALETTE.key : item.type === 'flask' ? PALETTE.flask : PALETTE.shard;
-    ctx.fillRect(x - 1.5, y - 1.5, 3, 3);
+    ctx.fillRect(x - 2, y - 2, 4, 4);
   }
   for (const gate of state.gates.values()) {
     if (!state.explored.has(gate.cell)) continue;
-    const x = ox + (gate.cell % state.maze.cols) * size + size / 2;
-    const y = oy + Math.floor(gate.cell / state.maze.cols) * size + size / 2;
+    const x = ox + (gate.cell % cols) * size + size / 2;
+    const y = oy + Math.floor(gate.cell / cols) * size + size / 2;
     ctx.fillStyle = gate.unlocked ? 'rgba(224, 173, 72, 0.6)' : PALETTE.brass;
-    ctx.fillRect(x - 2.5, y - 2.5, 5, 5);
+    ctx.fillRect(x - 3, y - 3, 6, 6);
   }
   for (const gate of state.tideGates) {
     if (!state.explored.has(gate.a) || !state.explored.has(gate.b)) continue;
-    const ax = gate.a % state.maze.cols;
-    const ay = Math.floor(gate.a / state.maze.cols);
-    const bx = gate.b % state.maze.cols;
-    const by = Math.floor(gate.b / state.maze.cols);
+    const ax = gate.a % cols;
+    const ay = Math.floor(gate.a / cols);
+    const bx = gate.b % cols;
+    const by = Math.floor(gate.b / cols);
     const x = ox + (ax + bx + 1) * size / 2;
     const y = oy + (ay + by + 1) * size / 2;
-    ctx.fillStyle = gate.open ? 'rgba(95, 208, 255, 0.85)' : 'rgba(255, 115, 84, 0.95)';
-    ctx.fillRect(x - 2, y - 2, 4, 4);
+    ctx.fillStyle = gate.open ? 'rgba(95, 208, 255, 0.9)' : 'rgba(255, 115, 84, 0.95)';
+    ctx.fillRect(x - 2.5, y - 2.5, 5, 5);
   }
   if (state.compassFound) {
-    const x = ox + (state.maze.exit % state.maze.cols) * size + size / 2;
-    const y = oy + Math.floor(state.maze.exit / state.maze.cols) * size + size / 2;
+    const x = ox + (state.maze.exit % cols) * size + size / 2;
+    const y = oy + Math.floor(state.maze.exit / cols) * size + size / 2;
     ctx.save();
-    ctx.shadowColor = PALETTE.lantern;
-    ctx.shadowBlur = 10;
+    ctx.shadowColor = PALETTE.exit;
+    ctx.shadowBlur = 12;
     ctx.fillStyle = PALETTE.brass;
-    ctx.beginPath(); ctx.arc(x, y, 3.5, 0, Math.PI * 2); ctx.fill();
+    ctx.beginPath(); ctx.arc(x, y, Math.max(3.5, size * 0.7), 0, Math.PI * 2); ctx.fill();
     ctx.shadowBlur = 0;
-    ctx.font = '700 9px monospace';
+    ctx.font = '700 10px monospace';
     ctx.textAlign = 'center';
-    ctx.textBaseline = 'bottom';
+    ctx.textBaseline = 'middle';
+    ctx.fillStyle = '#05231d';
+    ctx.fillRect(x - 14, y - 26, 28, 13);
     ctx.fillStyle = PALETTE.lanternHot;
-    ctx.fillText('EXIT', x, y - 5);
+    ctx.fillText('EXIT', x, y - 19);
     ctx.restore();
   }
+  // Pulsing player dot, unmistakable on the map.
   const px = ox + (state.player.px + 0.5) * size;
   const py = oy + (state.player.py + 0.5) * size;
+  const pulse = 1 + 0.22 * Math.sin(state.timeMs / 180);
   ctx.save();
   ctx.shadowColor = PALETTE.lantern;
-  ctx.shadowBlur = 8;
+  ctx.shadowBlur = 12;
   ctx.fillStyle = PALETTE.lanternHot;
-  ctx.beginPath(); ctx.arc(px, py, 4, 0, Math.PI * 2); ctx.fill();
+  ctx.beginPath(); ctx.arc(px, py, 3.2 * pulse, 0, Math.PI * 2); ctx.fill();
+  ctx.shadowBlur = 0;
+  ctx.strokeStyle = 'rgba(255, 214, 140, 0.75)';
+  ctx.lineWidth = 1.5;
+  ctx.beginPath(); ctx.arc(px, py, 6.5 * pulse, 0, Math.PI * 2); ctx.stroke();
   ctx.restore();
-  label(ctx, `CHALK ${state.chalkMarks.length}  ·  KEYS ${state.keys}  ·  SHARDS ${state.shards}/${totalShards}`, m.x + 12, m.y + m.h - 8, '600 10px monospace', PALETTE.textDim);
+  label(ctx, `CHALK ${state.chalkMarks.length}  ·  KEYS ${state.keys}  ·  SHARDS ${state.shards}/${totalShards}`, m.x + 12, m.y + m.h - 10, '600 11px monospace', PALETTE.textDim);
 }
 
-/** Compass shard reward: a bearing toward the exit, recomputed from the real maze graph. */
+/** Compass shard reward: one compact bearing line toward the exit, recomputed from the real maze. */
 export function drawCompass(ctx, state, geo) {
   const s = geo.sidebar;
-  const x = s.x + 18;
-  const y = s.y + 320;
-  const w = s.w - 36;
-  const h = 112;
-  panel(ctx, x, y, w, h, '#061b21', 'rgba(80, 150, 155, 0.4)', 8);
-  label(ctx, 'COMPASS', x + 12, y + 20, '700 11px monospace', PALETTE.textDim);
+  const x = s.x + 14;
+  const y = s.y + 414;
+  const w = s.w - 28;
+  const h = 62;
+  panel(ctx, x, y, w, h, '#0a2329', 'rgba(130, 200, 190, 0.45)', 8);
+  label(ctx, 'BEARING', x + 12, y + 20, '700 11px monospace', PALETTE.textDim);
 
-  const cx = x + 42;
-  const cy = y + 62;
+  if (!state.compassFound) {
+    label(ctx, 'Sealed — find a cyan shard', x + 12, y + 44, '600 12px monospace', PALETTE.text);
+    return;
+  }
+  const path = shortestPath(state.maze, state.player.cell, state.maze.exit);
+  const step = path && path.length > 1 ? path[1] : state.maze.exit;
+  const dir = DIRECTIONS.find((d) => {
+    const dx = (step % state.maze.cols) - (state.player.cell % state.maze.cols);
+    const dy = Math.floor(step / state.maze.cols) - Math.floor(state.player.cell / state.maze.cols);
+    return d.dx === dx && d.dy === dy;
+  });
+  const angle = dir ? [-Math.PI / 2, 0, Math.PI / 2, Math.PI][['N', 'E', 'S', 'W'].indexOf(dir.name)] : 0;
+  const ax = x + 26;
+  const ay = y + 44;
   ctx.save();
-  ctx.strokeStyle = state.compassFound ? PALETTE.shard : 'rgba(120, 160, 160, 0.3)';
-  ctx.lineWidth = 2;
-  ctx.beginPath(); ctx.arc(cx, cy, 28, 0, Math.PI * 2); ctx.stroke();
-  for (let i = 0; i < 8; i += 1) {
-    const angle = (i * Math.PI) / 4;
-    ctx.beginPath();
-    ctx.moveTo(cx + Math.cos(angle) * 24, cy + Math.sin(angle) * 24);
-    ctx.lineTo(cx + Math.cos(angle) * 28, cy + Math.sin(angle) * 28);
-    ctx.stroke();
-  }
-  if (state.compassFound) {
-    const path = shortestPath(state.maze, state.player.cell, state.maze.exit);
-    const step = path && path.length > 1 ? path[1] : state.maze.exit;
-    const dir = DIRECTIONS.find((d) => {
-      const dx = (step % state.maze.cols) - (state.player.cell % state.maze.cols);
-      const dy = Math.floor(step / state.maze.cols) - Math.floor(state.player.cell / state.maze.cols);
-      return d.dx === dx && d.dy === dy;
-    });
-    const angle = dir ? [ -Math.PI / 2, 0, Math.PI / 2, Math.PI ][['N', 'E', 'S', 'W'].indexOf(dir.name)] : 0;
-    ctx.shadowColor = PALETTE.shard;
-    ctx.shadowBlur = 12;
-    ctx.fillStyle = PALETTE.shard;
-    ctx.beginPath();
-    ctx.moveTo(cx + Math.cos(angle) * 22, cy + Math.sin(angle) * 22);
-    ctx.lineTo(cx + Math.cos(angle + 2.5) * 9, cy + Math.sin(angle + 2.5) * 9);
-    ctx.lineTo(cx + Math.cos(angle - 2.5) * 9, cy + Math.sin(angle - 2.5) * 9);
-    ctx.closePath();
-    ctx.fill();
-  }
+  ctx.shadowColor = PALETTE.shard;
+  ctx.shadowBlur = 12;
+  ctx.fillStyle = PALETTE.shard;
+  ctx.beginPath();
+  ctx.moveTo(ax + Math.cos(angle) * 15, ay + Math.sin(angle) * 15);
+  ctx.lineTo(ax + Math.cos(angle + 2.5) * 8, ay + Math.sin(angle + 2.5) * 8);
+  ctx.lineTo(ax + Math.cos(angle - 2.5) * 8, ay + Math.sin(angle - 2.5) * 8);
+  ctx.closePath();
+  ctx.fill();
   ctx.restore();
-
-  label(ctx, state.compassFound ? 'BEARING ACQUIRED' : 'BEARING SEALED', x + 84, y + 48, '700 12px monospace', state.compassFound ? PALETTE.shard : PALETTE.textDim);
-  label(ctx, state.compassFound ? 'Light shaft · follow the glow' : 'Find a compass shard to reveal the exit', x + 84, y + 70, '500 10px monospace', PALETTE.textDim);
-  label(ctx, state.compassFound ? `Steps to gate ~${Math.max(1, shortestPath(state.maze, state.player.cell, state.maze.exit)?.length ?? 1)}` : '', x + 84, y + 88, '600 10px monospace', PALETTE.exit);
+  label(ctx, 'ACQUIRED', x + 50, y + 36, '700 13px monospace', PALETTE.shard);
+  label(ctx, `~${Math.max(1, path?.length ?? 1)} steps to stairway`, x + 50, y + 53, '600 11px monospace', PALETTE.text);
 }
 
-/** Field notes: the resources and hazards that turn a maze into a puzzle. */
+/** Two compact live-stat lines plus the tide timer, in place of the old field-notes block. */
 function drawFieldNotes(ctx, state, geo) {
   const s = geo.sidebar;
-  const x = s.x + 18;
-  const y = s.y + 448;
-  label(ctx, 'FIELD NOTES', x, y, '700 11px monospace', PALETTE.textDim);
+  const x = s.x + 14;
+  const y = s.y + 492;
   const deadEnd = playerInDeadEnd(state);
   const tideOpen = state.tideGates.filter((gate) => gate.open).length;
-  const lines = [
-    `Chalk marks      ${state.chalkMarks.length}`,
-    `Rope recall       ${PLAY.ropeOilCost} oil`,
-    `Tide gates        ${state.tideGates.length ? `${tideOpen}/${state.tideGates.length} open` : 'none'}`,
-    deadEnd ? 'DEAD END — oil guttering!' : 'Passages hold steady',
-  ];
-  lines.forEach((line, i) => label(ctx, line, x, y + 22 + i * 19, '500 12px monospace', i === 3 && deadEnd ? PALETTE.danger : PALETTE.text));
+  const headline = deadEnd
+    ? 'DEAD END — oil guttering!'
+    : state.tideGates.length
+      ? `TIDE GATES  ${tideOpen}/${state.tideGates.length} open`
+      : `ROPE RECALL  ${PLAY.ropeOilCost} oil`;
+  label(ctx, headline, x, y, '700 12px monospace', deadEnd ? PALETTE.danger : (state.tideGates.length ? PALETTE.tide : PALETTE.text));
+  label(ctx, `FLASK +${PLAY.oilFlaskRefill} oil · ROPE -${PLAY.ropeOilCost} oil`, x, y + 20, '600 11px monospace', PALETTE.textDim);
 
-  // The tide timer is always on screen: a wrong route can be waited out, but only briefly.
+  // The tide timer stays on screen: a wrong route can be waited out, but only briefly.
   if (state.tideGates.length > 0) {
     const period = PLAY.tidePeriodMs;
-    const phase = state.tideGates[0].phase;
-    const remaining = period - ((state.timeMs + phase) % period);
-    const barY = y + 100;
-    const barW = s.w - 36;
-    label(ctx, `TIDE FLIP IN ${(remaining / 1000).toFixed(1)}s`, x, barY, '600 11px monospace', PALETTE.tide);
-    roundedPath(ctx, x, barY + 7, barW, 7, 4);
+    const remaining = period - ((state.timeMs + state.tideGates[0].phase) % period);
+    const barY = y + 32;
+    const barW = s.w - 28;
+    label(ctx, `TIDE FLIP IN ${(remaining / 1000).toFixed(1)}s`, x, barY + 8, '600 11px monospace', PALETTE.tide);
+    roundedPath(ctx, x, barY + 13, barW, 7, 4);
     ctx.fillStyle = '#041317';
     ctx.fill();
-    roundedPath(ctx, x + 1, barY + 8, Math.max(2, (barW - 2) * (1 - remaining / period)), 5, 3);
+    roundedPath(ctx, x + 1, barY + 14, Math.max(2, (barW - 2) * (1 - remaining / period)), 5, 3);
     ctx.fillStyle = state.tideGates[0].open ? PALETTE.tide : PALETTE.danger;
     ctx.fill();
   }
