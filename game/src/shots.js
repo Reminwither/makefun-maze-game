@@ -8,7 +8,7 @@ import { MAX_LEVEL } from './config.js';
 import { startLevel, refreshVisionAt, refreshVision, gradeRun } from './state.js';
 import { openNeighbors } from './maze.js';
 
-/** Rebuild a level and walk the lantern along a route so the map genuinely fills in. */
+/** Walk the lantern along a route so the explored map genuinely fills in. */
 function revealRoute(state, route) {
   for (const cell of route) refreshVisionAt(state, cell);
   refreshVision(state);
@@ -58,6 +58,7 @@ function take(state, type, count = 1) {
   return taken;
 }
 
+/** Rebuild a level and set plausible mid-run counters; main.js then freezes the clock. */
 function common(state, { level, oil, timeMs, steps, keys, shards, compass }) {
   startLevel(state, Math.min(level, MAX_LEVEL));
   state.phase = 'playing';
@@ -70,16 +71,19 @@ function common(state, { level, oil, timeMs, steps, keys, shards, compass }) {
   state.chalkMarks.length = 0;
   state.lastChalk = null;
   state.pathQueue.length = 0;
+  state.bumpMs = 0;
+  state.arrivalFlashMs = 0;
+  state.grade = null;
   state.events.length = 0;
 }
 
-/** Cover: the richest frame — large level, half-surveyed map, gate, shard, chalk and exit glow. */
+/** Cover: level 2, a partly surveyed maze, lit lantern, chalk, a gate and the exit beacon. */
 function stageCover(state) {
-  common(state, { level: 3, oil: 72, timeMs: 84200, steps: 118, keys: 1, shards: 1, compass: true });
+  common(state, { level: 2, oil: 72, timeMs: 84200, steps: 118, keys: 1, shards: 1, compass: true });
   const route = state.solution;
   const walked = route.slice(0, Math.floor(route.length * 0.62));
-  revealRoute(state, route.slice(0, Math.floor(route.length * 0.96)));
-  revealPockets(state, route.filter((_, i) => i % 9 === 0), 5);
+  revealRoute(state, walked);
+  revealPockets(state, walked.filter((_, i) => i % 5 === 0), 4);
   standOn(state, walked.at(-1));
 
   const firstGate = route.find((cell) => state.gates.has(cell));
@@ -88,20 +92,20 @@ function stageCover(state) {
   const junction = walked.at(-1);
   state.chalkMarks.push(junction);
   state.lastChalk = junction;
-  state.arrivalFlashMs = 600;
 }
 
-/** Gates: a locked brass gate ahead, key in hand, tide gates and a dead-end warning. */
+/** Gates: stand two cells before a brass gate with all three reward types in range. */
 function stageGates(state) {
   common(state, { level: 4, oil: 48, timeMs: 131400, steps: 184, keys: 1, shards: 1, compass: true });
   const route = state.solution;
   const gateIndex = route.reduce((last, cell, i) => (state.gates.has(cell) ? i : last), -1);
   const stop = gateIndex > 4 ? gateIndex - 2 : Math.floor(route.length * 0.35);
   const walked = route.slice(0, stop + 1);
-  revealRoute(state, route.slice(0, Math.min(route.length, stop + 14)));
+  revealRoute(state, walked);
   revealPockets(state, walked.filter((_, i) => i % 4 === 0), 6);
+  standOn(state, walked.at(-1));
 
-  // Reveal one of every reward type, so the key / shard / flask choice reads in one frame.
+  // Lantern range on each reward type: the key / shard / flask choice reads in one frame.
   for (const type of ['key', 'shard', 'flask']) {
     const item = [...state.items.values()].find((it) => it.type === type && !it.taken);
     if (item) refreshVisionAt(state, item.cell);
@@ -110,13 +114,12 @@ function stageGates(state) {
     refreshVisionAt(state, state.tideGates[0].a);
     refreshVisionAt(state, state.tideGates[0].b);
   }
-  standOn(state, walked.at(-1));
-  take(state, 'shard', 1);
+  refreshVision(state);
   state.chalkMarks.push(walked.at(-1));
   state.lastChalk = walked.at(-1);
 }
 
-/** Map: the largest level, most of the survey filled, player closing on the beacon. */
+/** Map: the largest level, much of it surveyed, so the MAP panel is dense and worth reading. */
 function stageMap(state) {
   common(state, { level: 6, oil: 34, timeMs: 232800, steps: 301, keys: 2, shards: 2, compass: true });
   const route = state.solution;
@@ -131,7 +134,7 @@ function stageMap(state) {
   state.tideWasOpen = state.tideGates.map((gate) => gate.open);
 }
 
-/** Finish: player on the stair, map filled, grade panel over a glowing exit. */
+/** Finish: a graded level-clear panel laid over the fully surveyed stairway. */
 function stageFinish(state) {
   common(state, { level: 3, oil: 68, timeMs: 112400, steps: 124, keys: 1, shards: 2, compass: true });
   const route = state.solution;
@@ -144,8 +147,8 @@ function stageFinish(state) {
   state.events.length = 0;
 }
 
-/** Apply a named shot. Unknown names are ignored so the URL never breaks the game. */
-export function applyShot(state, shot) {
+/** Turn ?shot=cover|gates|map|finish into a staged, deterministic real run. */
+export function applyShotScene(state, shot) {
   switch (shot) {
     case 'cover': stageCover(state); return true;
     case 'gates': stageGates(state); return true;

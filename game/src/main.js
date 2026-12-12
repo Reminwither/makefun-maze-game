@@ -14,7 +14,7 @@ import {
   useChalkMark,
   ropeRecall,
 } from './state.js';
-import { applyShot } from './shots.js';
+import { applyShotScene } from './shots.js';
 import { computeGeometry, drawScene, screenToCell } from './render.js';
 import { shortestPath, passageKey } from './maze.js';
 import { DEFAULT_SEED, MAX_LEVEL, PLAY } from './config.js';
@@ -28,7 +28,7 @@ const shot = params.get('shot');
 
 let state = newRun(seed);
 // Shot URLs are real positions in a real run, held still so every capture is identical.
-const shotMode = shot ? applyShot(state, shot) : false;
+const shotMode = shot ? applyShotScene(state, shot) : false;
 let geo = computeGeometry(state);
 let bufferedDirection = null;
 let lastBumpAt = 0;
